@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NOVA - Bibliothèque Universitaire d'Épreuves</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="nova.css">
+</head>
+<body>
+    <div class="gradient-orbs"></div>
+
+    <header class="header">
+        <div class="header-inner">
+            <div class="logo-container">
+                <img id="novaLogo" src="./LOGO.jpeg" class="logo">
+                <div class="title-group">
+                    <h1 class="site-title">NOVA</h1>
+                    <p class="site-subtitle">Bibliothèque Universitaire d'Épreuves</p>
+                </div>
+            </div>
+
+            <div class="header-center">
+                <div class="live-clock" id="liveClock">
+                    <div class="clock-time" id="clockTime">00:00:00</div>
+                    <div class="clock-date" id="clockDate">--</div>
+                </div>
+            </div>
+
+            <div class="header-controls">
+                <div class="header-stats">
+                    <div class="stat-pill">
+                        <span class="stat-icon">📄</span>
+                        <span id="statCount">0</span> épreuves
+                    </div>
+                </div>
+                <button id="themeToggle" class="theme-toggle" title="Changer le thème">
+                    <span class="theme-icon">🌙</span>
+                </button>
+                <button id="adminAccessBtn" class="admin-access-btn">🔐 Accès Admin</button>
+            </div>
+        </div>
+    </header>
+
+    <div id="loginModal" class="modal hidden">
+        <div class="modal-overlay" onclick="closeLoginModal()"></div>
+        <div class="modal-content login-modal">
+            <div class="login-header">
+                <div class="login-icon">🔐</div>
+                <h2>Authentification Administrateur</h2>
+                <p>Veuillez entrer le mot de passe pour accéder au panneau d'administration</p>
+            </div>
+            <div class="login-body">
+                <div class="input-wrapper">
+                    <label for="adminPassword">Mot de passe</label>
+                    <input type="password" id="adminPassword" class="nova-input" placeholder="Entrez le mot de passe" onkeypress="handlePasswordEnter(event)">
+                </div>
+                <div id="loginError" class="login-error hidden"></div>
+                <div class="login-actions">
+                    <button onclick="closeLoginModal()" class="nova-btn secondary">Annuler</button>
+                    <button onclick="attemptLogin()" class="nova-btn primary">Se connecter</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="adminPanel" class="admin-panel hidden">
+        <div class="container">
+            <div class="panel-header">
+                <h2 class="panel-title">⚙️ Panneau Administrateur</h2>
+                <div class="session-info" id="sessionInfo">
+                    <span class="session-dot"></span>
+                    Session active — <span id="sessionTimer">30:00</span>
+                </div>
+                <div class="admin-actions">
+                    <button onclick="importFromFolderStructure()" class="nova-btn secondary small">📁 Import Dossiers</button>
+                    <button onclick="addSampleEpreuves()" class="nova-btn secondary small">➕ Données Démo</button>
+                    <button onclick="exportData()" class="nova-btn secondary small">📥 Exporter</button>
+                    <button onclick="importData()" class="nova-btn secondary small">📤 Importer JSON</button>
+                    <button onclick="toggleHelpModal()" class="nova-btn secondary small">❓ Guide</button>
+                    <input type="file" id="importFileInput" accept=".json" style="display: none;" onchange="handleImportFile(event)">
+                </div>
+            </div>
+
+            <div id="helpSection" class="help-section hidden">
+                <div class="help-content">
+                    <h3>📖 Guide d'Ajout Rapide d'Épreuves</h3>
+                    <p>Pour ajouter rapidement des épreuves, nommez vos fichiers PDF selon ce format :</p>
+                    <div class="format-example">
+                        <code>MATIERE-SESSION-ANNEE.pdf</code>
+                    </div>
+                    <p style="margin-top: 1rem;">Les fichiers seront organisés dans : <strong>NIVEAU-FILIERE/</strong></p>
+                    <div class="format-details">
+                        <div class="format-item">
+                            <strong>Exemple :</strong> <code>ALGEBRE-SN-2024.pdf</code> → dossier <code>NIVEAU1-INGENIEUR/</code>
+                        </div>
+                        <div class="format-item">
+                            <strong>Codes de session :</strong>
+                            <ul>
+                                <li><code>SN</code> → Session Normale</li>
+                                <li><code>CC</code> → Contrôle Continu</li>
+                                <li><code>TD</code> → Travaux Dirigés</li>
+                                <li><code>COURS</code> → Cours</li>
+                                <li><code>CORR</code> → Correction</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <section class="admin-section">
+                <h3 class="section-title">🎓 Gestion des Niveaux</h3>
+                <div class="input-group">
+                    <input type="text" id="newLevel" placeholder="Nom du niveau (ex: Licence 1, Master 2...)" class="nova-input">
+                    <button onclick="addLevel()" class="nova-btn primary">
+                        <span>+</span> Ajouter Niveau
+                    </button>
+                </div>
+                <div id="levelsList" class="items-list"></div>
+            </section>
+
+            <section class="admin-section">
+                <h3 class="section-title">📋 Gestion des Filières</h3>
+                <div class="input-group">
+                    <select id="levelSelect" class="nova-select">
+                        <option value="">Sélectionner un niveau</option>
+                    </select>
+                    <input type="text" id="newFiliere" placeholder="Nom de la filière (ex: Ingénieur, Médecine...)" class="nova-input">
+                    <button onclick="addFiliere()" class="nova-btn primary">
+                        <span>+</span> Ajouter Filière
+                    </button>
+                </div>
+                <div id="filieresList" class="items-list"></div>
+            </section>
+
+            <section class="admin-section">
+                <h3 class="section-title">📚 Gestion des Matières</h3>
+                <div class="input-group">
+                    <select id="filiereSelect" class="nova-select">
+                        <option value="">Sélectionner une filière</option>
+                    </select>
+                    <input type="text" id="newMatiere" placeholder="Nom de la matière (ex: Algèbre, Programmation...)" class="nova-input">
+                    <button onclick="addMatiere()" class="nova-btn primary">
+                        <span>+</span> Ajouter Matière
+                    </button>
+                </div>
+                <div id="matieresList" class="items-list"></div>
+            </section>
+
+            <section class="admin-section">
+                <h3 class="section-title">📝 Gestion des Épreuves</h3>
+                <div class="input-group">
+                    <select id="matiereSelect" class="nova-select">
+                        <option value="">Sélectionner une matière</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <select id="sectionType" class="nova-select">
+                        <option value="cours">📖 Cours</option>
+                        <option value="td">📋 Fiches TD</option>
+                        <option value="controle-continu">📝 Contrôle Continu</option>
+                        <option value="session-normale">🎯 Session Normale</option>
+                        <option value="correction">✅ Correction</option>
+                        <option value="custom">Section Personnalisée</option>
+                    </select>
+                    <input type="text" id="customSectionName" placeholder="Nom de la section personnalisée" class="nova-input hidden">
+                </div>
+                <div class="input-group" id="correctionLinkGroup">
+                    <select id="linkedContent" class="nova-select hidden">
+                        <option value="">Lier à une épreuve (optionnel)</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <input type="text" id="contentTitle" placeholder="Titre de l'épreuve" class="nova-input">
+                    <textarea id="contentDescription" placeholder="Description" class="nova-textarea" rows="2"></textarea>
+                </div>
+                <div class="input-group">
+                    <select id="badgeType" class="nova-select">
+                        <option value="">Pas de badge</option>
+                        <option value="nouveau">🆕 Nouveau</option>
+                        <option value="corrige">✅ Corrigé disponible</option>
+                        <option value="populaire">🔥 Populaire</option>
+                        <option value="important">⭐ Important</option>
+                    </select>
+                </div>
+                <div class="file-upload-section">
+                    <label class="file-upload-label">
+                        <input type="file" id="fileInput" accept=".pdf" onchange="handleFileSelect(event)" hidden>
+                        <div class="file-upload-area">
+                            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="17 8 12 3 7 8"></polyline>
+                                <line x1="12" y1="3" x2="12" y2="15"></line>
+                            </svg>
+                            <p class="upload-text">Cliquez pour sélectionner un fichier PDF</p>
+                            <p class="upload-hint">Format: MATIERE-SESSION-ANNEE.pdf → Dossier: NIVEAU-FILIERE/</p>
+                        </div>
+                    </label>
+                    <div id="selectedFileName" class="selected-file hidden"></div>
+                </div>
+                <button onclick="addContent()" class="nova-btn primary full-width">✅ Ajouter l'Épreuve</button>
+                <div id="contentsList" class="items-list"></div>
+            </section>
+        </div>
+    </div>
+
+    <div id="studentPanel" class="student-panel">
+        <div class="container">
+            <div class="welcome-section">
+                <div class="welcome-badges">
+                    <span class="badge badge-blue">📚 Bibliothèque Numérique</span>
+                    <span class="badge badge-purple">🎓 Ressources Académiques</span>
+                </div>
+                <h2 class="welcome-title">Bibliothèque d'Épreuves</h2>
+                <p class="welcome-text">Accédez aux épreuves et ressources académiques organisées par niveau, filière et matière</p>
+
+                <div class="quick-stats" id="quickStats"></div>
+                <div id="skeletonLoader" class="skeleton-loader hidden">
+                    <div class="skeleton-bar"></div>
+                    <div class="skeleton-bar"></div>
+                    <div class="skeleton-bar"></div>
+                </div>
+
+                <div class="search-container">
+                    <div class="search-wrapper">
+                        <span class="search-icon-inner">🔍</span>
+                        <input type="text" id="searchInput" placeholder="Rechercher une épreuve, matière, filière..." class="search-input" oninput="searchContent()" autocomplete="off" list="searchSuggestions">
+                        <button class="search-clear hidden" id="searchClearBtn" onclick="clearSearch()">✕</button>
+                        <datalist id="searchSuggestions"></datalist>
+                    </div>
+                    <div id="searchResults" class="search-results hidden"></div>
+                </div>
+
+                <div class="view-mode-toggle">
+                    <button id="listViewBtn" class="view-btn active" onclick="switchViewMode('list')" title="Vue liste">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="8" y1="6" x2="21" y2="6"></line>
+                            <line x1="8" y1="12" x2="21" y2="12"></line>
+                            <line x1="8" y1="18" x2="21" y2="18"></line>
+                            <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                            <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                            <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                        </svg>
+                    </button>
+                    <button id="gridViewBtn" class="view-btn" onclick="switchViewMode('grid')" title="Vue grille">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="3" width="7" height="7"></rect>
+                            <rect x="14" y="3" width="7" height="7"></rect>
+                            <rect x="14" y="14" width="7" height="7"></rect>
+                            <rect x="3" y="14" width="7" height="7"></rect>
+                        </svg>
+                    </button>
+                    <button id="favoritesBtn" class="view-btn favorites-btn" onclick="toggleFavoritesView()" title="Voir les favoris">
+                        ⭐ <span id="favCount">0</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="nav-dropdowns" id="navDropdowns"></div>
+            <div id="studentContent" class="student-content" data-view="list">
+                <div class="no-content">
+                    <div class="no-content-icon">📚</div>
+                    <p>Aucune épreuve disponible pour le moment.</p>
+                    <p class="text-muted">Les administrateurs ajouteront bientôt du contenu.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="confirmModal" class="modal hidden">
+        <div class="modal-overlay" onclick="cancelAction()"></div>
+        <div class="modal-content">
+            <div class="modal-icon">⚠️</div>
+            <h3 class="modal-title">Confirmer l'action</h3>
+            <p id="confirmMessage" class="modal-message"></p>
+            <div class="modal-actions">
+                <button onclick="cancelAction()" class="nova-btn secondary">Annuler</button>
+                <button onclick="confirmActionDo()" class="nova-btn danger">Confirmer</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="editModal" class="modal hidden">
+        <div class="modal-overlay" onclick="cancelEdit()"></div>
+        <div class="modal-content">
+            <h3 class="modal-title">✏️ Modifier</h3>
+            <div class="input-wrapper">
+                <label for="editInput">Nouveau nom</label>
+                <input type="text" id="editInput" class="nova-input" placeholder="Entrez le nouveau nom">
+            </div>
+            <div class="modal-actions">
+                <button onclick="cancelEdit()" class="nova-btn secondary">Annuler</button>
+                <button onclick="confirmEdit()" class="nova-btn primary">Enregistrer</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="shareModal" class="modal hidden">
+        <div class="modal-overlay" onclick="closeShareModal()"></div>
+        <div class="modal-content">
+            <h3 class="modal-title">📤 Partager cette épreuve</h3>
+            <div class="share-options">
+                <button onclick="shareViaWhatsApp()" class="share-btn whatsapp">
+                    <span class="share-icon">📱</span>
+                    WhatsApp
+                </button>
+                <button onclick="copyShareLink()" class="share-btn copy">
+                    <span class="share-icon">🔗</span>
+                    Copier le lien
+                </button>
+            </div>
+            <div class="modal-actions">
+                <button onclick="closeShareModal()" class="nova-btn secondary">Fermer</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="pdfViewer" class="pdf-viewer hidden">
+        <div class="pdf-viewer-overlay" onclick="closePdfViewer()"></div>
+        <div class="pdf-viewer-content">
+            <div class="pdf-viewer-header">
+                <div class="pdf-header-left">
+                    <span class="pdf-icon">📄</span>
+                    <h3 id="pdfViewerTitle">Épreuve</h3>
+                </div>
+                <div class="pdf-header-right">
+                    <button onclick="toggleFocusMode()" class="focus-btn" title="Mode Focus">
+                        <span>🎯</span>
+                    </button>
+                    <button onclick="downloadPdfWithWatermark()" class="download-btn" title="Télécharger avec watermark">
+                        <span>📥</span>
+                    </button>
+                    <button onclick="toggleFullscreen()" class="fullscreen-btn" title="Plein écran">
+                        <span>⛶</span>
+                    </button>
+                    <span class="pdf-time" id="pdfOpenTime"></span>
+                    <button onclick="closePdfViewer()" class="close-btn">&times;</button>
+                </div>
+            </div>
+            <div class="pdf-viewer-body">
+                <div id="loadingPdf" class="loading-indicator">
+                    <div class="spinner"></div>
+                    <p>Chargement du PDF...</p>
+                </div>
+                <div class="watermark" id="pdfWatermark"></div>
+                
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <footer class="site-footer">
+        <div class="footer-glow"></div>
+        <div class="footer-content">
+            <div class="footer-top">
+                <div class="footer-brand">
+                    <div class="footer-logo-container">
+                        <div class="footer-logo-text">NOVA</div>
+                        <div class="footer-logo-decoration"></div>
+                    </div>
+                    <p class="footer-tagline">Excellence Académique • Ressources Universitaires</p>
+                    <div class="footer-stats">
+                        <div class="footer-stat">
+                            <span class="footer-stat-value" id="footerTotalEpreuves">0</span>
+                            <span class="footer-stat-label">Épreuves</span>
+                        </div>
+                        <div class="footer-stat">
+                            <span class="footer-stat-value" id="footerTotalMatieres">0</span>
+                            <span class="footer-stat-label">Matières</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="footer-links">
+                    <div class="footer-column">
+                        <h4>Ressources</h4>
+                        <a href="#" onclick="scrollToTop(); return false;">
+                            <span class="link-icon">🏠</span> Accueil
+                        </a>
+                        <a href="#" onclick="showAbout(); return false;">
+                            <span class="link-icon">ℹ️</span> À propos
+                        </a>
+                        <a href="#" onclick="toggleHelpModal(); return false;">
+                            <span class="link-icon">📖</span> Guide
+                        </a>
+                    </div>
+                    <div class="footer-column">
+                        <h4>Utilitaires</h4>
+                        <a href="#" onclick="clearCache(); return false;">
+                            <span class="link-icon">🗑️</span> Vider le cache
+                        </a>
+                        <a href="#" onclick="exportAllData(); return false;">
+                            <span class="link-icon">💾</span> Exporter
+                        </a>
+                        <a href="#" onclick="showStatistics(); return false;">
+                            <span class="link-icon">📊</span> Statistiques
+                        </a>
+                    </div>
+                    <div class="footer-column">
+                        <h4>Contact</h4>
+                        <a href="mailto:support@nova.edu">
+                            <span class="link-icon">✉️</span> support@nova.edu
+                        </a>
+                        <a href="#" onclick="reportBug(); return false;">
+                            <span class="link-icon">🐛</span> Signaler un bug
+                        </a>
+                        <a href="#" onclick="sendFeedback(); return false;">
+                            <span class="link-icon">💬</span> Feedback
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <div class="footer-divider">
+                <div class="footer-divider-line"></div>
+            </div>
+            <div class="footer-bottom">
+                <p class="footer-copy">
+                    &copy; 2026 NOVA - Bibliothèque Universitaire d'Épreuves
+                    <span class="footer-separator">•</span>
+                    Plateforme conçue pour l'excellence académique
+                </p>
+                <div class="footer-social">
+                    <span class="footer-version">
+                        <span class="version-badge">v2.1</span>
+                        <span class="footer-separator">•</span>
+                        <span id="onlineStatus" class="online-indicator">
+                            <span class="status-dot"></span> En ligne
+                        </span>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Supabase SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <script src="nov.js"></script>
+</body>
+</html>
